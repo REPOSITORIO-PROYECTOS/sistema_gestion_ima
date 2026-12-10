@@ -89,7 +89,7 @@ def _asegurar_usuario(
                 f"(id={existente.id_empresa})."
             )
         if regenerar_password:
-            admin_manager.actualizar_password_usuario(db, existente.id, password)
+            admin_manager.modificar_password_usuario(db, existente.id, password)
             return existente, password
         return existente, "(sin cambio — usuario ya existía)"
 

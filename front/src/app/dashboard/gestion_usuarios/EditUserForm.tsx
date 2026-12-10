@@ -22,8 +22,12 @@ export default function EditUserForm({
   const [selectedRoleId, setSelectedRoleId] = useState<number>(user.rol.id);
   const [loading, setLoading] = useState(false);
   const [nuevoNombreUsuario, setNuevoNombreUsuario] = useState(user.nombre_usuario || "");
-  const [passwordActual, setPasswordActual] = useState("");
   const [passwordNueva, setPasswordNueva] = useState("");
+
+  const detalleError = async (res: Response, fallback: string) => {
+    const data = await res.json().catch(() => null);
+    return data?.detail || fallback;
+  };
 
   /* GET Roles para Editar el del user actual */
   useEffect(() => {
@@ -52,7 +56,7 @@ export default function EditUserForm({
   /* DELETE Para desactivar usuario */
   const desactivarUsuario = async () => {
 
-    if (!token || !confirm("¿Seguro que querés desactivar este usuario?")) return;
+    if (!token || !confirm("¿Seguro que querés archivar este usuario? No podrá ingresar hasta que se lo reactive.")) return;
     setLoading(true);
 
     try {
@@ -66,13 +70,13 @@ export default function EditUserForm({
         }
       );
 
-      if (!res.ok) throw new Error("Error al desactivar");
-      toast.success("✅ Usuario desactivado.");
+      if (!res.ok) throw new Error(await detalleError(res, "No se pudo archivar el usuario."));
+      toast.success("✅ Usuario archivado.");
       onUpdated?.();
 
     } catch (e) {
 
-      toast.error("❌ No se pudo desactivar el usuario.");
+      toast.error(`❌ ${e instanceof Error ? e.message : "No se pudo archivar el usuario."}`);
       console.log(e);
 
     } finally {
@@ -98,12 +102,12 @@ export default function EditUserForm({
         }
       );
 
-      if (!res.ok) throw new Error("Error al activar");
+      if (!res.ok) throw new Error(await detalleError(res, "No se pudo activar el usuario."));
       toast.success("✅ Usuario activado.");
       onUpdated?.();
 
     } catch (e) {
-      toast.error("❌ No se pudo activar el usuario.");
+      toast.error(`❌ ${e instanceof Error ? e.message : "No se pudo activar el usuario."}`);
       console.log(e);
 
     } finally {
@@ -130,7 +134,7 @@ export default function EditUserForm({
             body: JSON.stringify({ id_rol: selectedRoleId }),
           }
         );
-        if (!resRol.ok) throw new Error("Error al cambiar el rol");
+        if (!resRol.ok) throw new Error(await detalleError(resRol, "No se pudo cambiar el rol."));
         toast.success("✅ Rol actualizado con éxito.");
       }
 
@@ -139,7 +143,7 @@ export default function EditUserForm({
         if (nuevoNombreUsuario.length < 3) {
           toast.error("❌ El nombre de usuario debe tener al menos 3 caracteres.");
         } else {
-          const resNombre = await fetch("https://sistema-ima.sistemataup.online/api/me/username", {
+          const resNombre = await fetch(`https://sistema-ima.sistemataup.online/api/admin/usuarios/${user.id}/username`, {
             method: "PATCH",
             headers: {
               "Content-Type": "application/json",
@@ -151,7 +155,7 @@ export default function EditUserForm({
           if (resNombre.status === 409) {
             toast.error("❌ Ese nombre de usuario ya está en uso.");
           } else if (!resNombre.ok) {
-            throw new Error("Error al cambiar el nombre de usuario");
+            throw new Error(await detalleError(resNombre, "No se pudo cambiar el nombre de usuario."));
           } else {
             toast.success("✅ Nombre de usuario actualizado.");
           }
@@ -159,31 +163,25 @@ export default function EditUserForm({
       }
 
       // 3. Validar y cambiar contraseña
-      if (passwordActual || passwordNueva) {
-        if (!passwordActual || !passwordNueva) {
-          toast.error("❌ Completá ambas contraseñas.");
-        } else if (passwordNueva.length < 8) {
+      if (passwordNueva) {
+        if (passwordNueva.length < 8) {
           toast.error("❌ La nueva contraseña debe tener al menos 8 caracteres.");
         } else {
-          const resPassword = await fetch("https://sistema-ima.sistemataup.online/api/me/password", {
+          const resPassword = await fetch(`https://sistema-ima.sistemataup.online/api/admin/usuarios/${user.id}/password`, {
             method: "PATCH",
             headers: {
               "Content-Type": "application/json",
               "Authorization": `Bearer ${token}`,
             },
             body: JSON.stringify({
-              password_actual: passwordActual,
-              password_nueva: passwordNueva,
+              nueva_password: passwordNueva,
             }),
           });
 
-          if (resPassword.status === 400) {
-            toast.error("❌ Contraseña actual incorrecta.");
-          } else if (!resPassword.ok) {
-            throw new Error("Error al cambiar la contraseña");
+          if (!resPassword.ok) {
+            throw new Error(await detalleError(resPassword, "No se pudo cambiar la contraseña."));
           } else {
             toast.success("✅ Contraseña actualizada.");
-            setPasswordActual("");
             setPasswordNueva("");
           }
         }
@@ -191,7 +189,7 @@ export default function EditUserForm({
 
       onUpdated?.();
     } catch (e) {
-      toast.error("❌ Error general al guardar los cambios.");
+      toast.error(`❌ ${e instanceof Error ? e.message : "Error general al guardar los cambios."}`);
       console.error(e);
     } finally {
       setLoading(false);
@@ -234,15 +232,7 @@ export default function EditUserForm({
 
       {/* Contraseña */}
       <div className="space-y-2">
-        <Label>Contraseña actual</Label>
-        <Input
-          type="password"
-          placeholder="********"
-          value={passwordActual}
-          onChange={(e) => setPasswordActual(e.target.value)}
-        />
-
-        <Label>Nueva contraseña</Label>
+        <Label>Nueva contraseña (opcional)</Label>
         <Input
           type="password"
           placeholder="********"
@@ -273,14 +263,14 @@ export default function EditUserForm({
         Activar usuario
       </Button>
 
-      {/* Desactivar Usuario */}
+      {/* Archivar Usuario */}
       <Button
         variant="destructive"
         onClick={desactivarUsuario}
         disabled={loading}
         className="w-full"
       >
-        Desactivar usuario
+        Archivar usuario
       </Button>
     </div>
   );

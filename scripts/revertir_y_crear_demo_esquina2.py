@@ -119,7 +119,7 @@ def _crear_usuario_demo(
             raise RuntimeError(
                 f"Usuario '{nombre_usuario}' existe en otra empresa (id={existente.id_empresa})."
             )
-        admin_manager.actualizar_password_usuario(db, existente.id, password)
+        admin_manager.modificar_password_usuario(db, existente.id, password)
         print(f"  · {nombre_usuario} (password actualizada)")
         return
 

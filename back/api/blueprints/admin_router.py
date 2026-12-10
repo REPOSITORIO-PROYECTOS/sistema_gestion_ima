@@ -38,26 +38,54 @@ def api_obtener_usuarios(db: Session = Depends(get_db),current_user: Usuario = D
     return admin_manager.obtener_todos_los_usuarios(id_empresa,db)
 
 @router.get("/usuarios/{usuario_id}", response_model=UsuarioResponse, summary="Obtener un usuario por ID")
-def api_obtener_usuario_por_id(usuario_id: int, db: Session = Depends(get_db)):
+def api_obtener_usuario_por_id(
+    usuario_id: int,
+    db: Session = Depends(get_db),
+    admin_actual: Usuario = Depends(obtener_usuario_actual),
+):
     """Obtiene la información detallada de un solo usuario, incluyendo su estado."""
-    usuario = admin_manager.obtener_usuario_por_id(db, usuario_id)
-    if not usuario:
-        raise HTTPException(status_code=404, detail=f"Usuario con ID {usuario_id} no encontrado.")
-    return usuario
-
-@router.patch("/usuarios/{usuario_id}/rol", response_model=UsuarioResponse, summary="Cambiar el rol de un usuario")
-def api_cambiar_rol_usuario(usuario_id: int, req: CambiarRolUsuarioRequest, db: Session = Depends(get_db)):
-    """Cambia el rol de un usuario existente."""
     try:
-        return admin_manager.cambiar_rol_de_usuario(db, usuario_id, req.id_rol)
+        return admin_manager._obtener_usuario_administrable(db, usuario_id, admin_actual)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
+@router.patch("/usuarios/{usuario_id}/rol", response_model=UsuarioResponse, summary="Cambiar el rol de un usuario")
+def api_cambiar_rol_usuario(
+    usuario_id: int,
+    req: CambiarRolUsuarioRequest,
+    db: Session = Depends(get_db),
+    admin_actual: Usuario = Depends(obtener_usuario_actual),
+):
+    """Cambia el rol de un usuario existente."""
+    try:
+        return admin_manager.cambiar_rol_de_usuario(db, usuario_id, req.id_rol, admin_actual)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.patch("/usuarios/{usuario_id}/username", response_model=UsuarioResponse)
+def api_actualizar_nombre_usuario(
+    usuario_id: int,
+    req: CambiarNombreUsuarioRequest,
+    db: Session = Depends(get_db),
+    admin_actual: Usuario = Depends(obtener_usuario_actual),
+):
+    try:
+        return admin_manager.modificar_nombre_usuario_administrado(
+            db, usuario_id, req.nuevo_nombre_usuario, admin_actual
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
 @router.patch("/usuarios/{usuario_id}/activar", response_model=RespuestaGenerica, summary="Activar un usuario")
-def api_activar_usuario(usuario_id: int, db: Session = Depends(get_db)):
+def api_activar_usuario(
+    usuario_id: int,
+    db: Session = Depends(get_db),
+    admin_actual: Usuario = Depends(obtener_usuario_actual),
+):
     """Reactiva a un usuario que fue desactivado previamente."""
     try:
-        usuario_activado = admin_manager.activar_usuario(db, usuario_id)
+        usuario_activado = admin_manager.activar_usuario(db, usuario_id, admin_actual)
         return RespuestaGenerica(status="success", message=f"Usuario '{usuario_activado.nombre_usuario}' ha sido activado.")
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -91,10 +119,15 @@ def api_obtener_roles(db: Session = Depends(get_db)):
     return admin_manager.obtener_todos_los_roles(db)
 
 @router.patch("/usuarios/{usuario_id}/password", response_model=UsuarioResponse, summary="Actualizar contraseña de un usuario")
-def api_actualizar_password_usuario(usuario_id: int, req: CambiarPasswordUsuarioRequest, db: Session = Depends(get_db)):
+def api_actualizar_password_usuario(
+    usuario_id: int,
+    req: CambiarPasswordUsuarioRequest,
+    db: Session = Depends(get_db),
+    admin_actual: Usuario = Depends(obtener_usuario_actual),
+):
     """Actualiza la contraseña de un usuario (requiere privilegios de Admin)."""
     try:
-        usuario = admin_manager.actualizar_password_usuario(db, usuario_id, req.nueva_password)
+        usuario = admin_manager.actualizar_password_usuario(db, usuario_id, req.nueva_password, admin_actual)
         return usuario
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
