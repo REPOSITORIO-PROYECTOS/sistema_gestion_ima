@@ -9,6 +9,7 @@ charset-normalizer==3.4.2
 click==8.2.1
 cryptography==45.0.5
 ecdsa==0.19.1
+email-validator==2.2.0
 fastapi==0.115.14
 google-auth==2.40.3
 google-auth-httplib2==0.2.0
