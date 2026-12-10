@@ -12,6 +12,7 @@ from back.modelos import Usuario
 import back.gestion.admin.admin_manager as admin_manager
 from back.schemas.admin_schemas import *
 from back.schemas.caja_schemas import RespuestaGenerica
+from back.schemas.usuario_schemas import CambiarNombreUsuarioRequest
 
 router = APIRouter(
     prefix="/admin",
